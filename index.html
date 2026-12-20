@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AO3 to EPUB</title>
+<meta name="description" content="Turn Archive of Our Own HTML downloads into EPUB files for Kindle. Runs entirely on your device.">
+<meta name="theme-color" content="#0F2230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AO3 to EPUB">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+  :root {
+    --bg: #0F2230;
+    --panel: #162F43;
+    --panel-2: #1B3A52;
+    --line: #2A4B64;
+    --text: #E8E9EB;
+    --muted: #9DB2C2;
+    --accent: #7FB6DB;
+    --accent-ink: #0B1B27;
+    --warn: #E7C27A;
+    --bad: #F0A0A0;
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #EEF2F5; --panel: #FFFFFF; --panel-2: #E3EBF1; --line: #CBD8E2;
+      --text: #12202B; --muted: #566B7B; --accent: #1F4A66; --accent-ink: #FFFFFF;
+      --warn: #8A5A00; --bad: #A22B2B;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Avenir Next", sans-serif;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; line-height: 1.15; margin: 8px 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .pick {
+    display: block; width: 100%; text-align: center; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700;
+    padding: 18px 16px; border-radius: var(--radius); border: 0; -webkit-appearance: none;
+  }
+  .pick:active { transform: scale(.99); }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .opts { margin: 18px 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .opt b { display: block; font-weight: 600; }
+  .opt span { display: block; color: var(--muted); font-size: .88rem; }
+  #results { margin-top: 22px; display: grid; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 2px; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: .88rem; margin: 0 0 12px; }
+  .bar { height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .status { color: var(--muted); font-size: .88rem; margin: 0; }
+  .warn { color: var(--warn); font-size: .88rem; margin: 8px 0 0; }
+  .err { color: var(--bad); font-size: .95rem; margin: 6px 0 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    flex: 1 1 140px; text-align: center; font: inherit; font-weight: 600; cursor: pointer;
+    padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); -webkit-appearance: none; text-decoration: none;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  details { margin-top: 26px; color: var(--muted); font-size: .92rem; }
+  summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  details p, details li { margin: .5em 0; }
+  footer { margin-top: 28px; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AO3 to EPUB</h1>
+  <p class="sub">Turn an Archive of Our Own HTML download into an EPUB for your Kindle. Everything happens on this device; your files are never uploaded.</p>
+
+  <label class="pick" for="file" role="button" tabindex="0" id="pickLabel">Choose HTML file(s)</label>
+  <input id="file" type="file" accept=".html,.htm,text/html" multiple>
+
+  <div class="opts">
+    <label class="opt">
+      <input type="checkbox" id="optUnscramble" checked>
+      <div><b>Fix scrambled text</b><span>Some authors hide text behind invisible characters and look-alike letters. This restores it to plain text so it reads properly on a Kindle.</span></div>
+    </label>
+    <label class="opt">
+      <input type="checkbox" id="optImages" checked>
+      <div><b>Embed illustrations</b><span>Tries to download images into the book. Needs a connection, and some sites won't allow it.</span></div>
+    </label>
+  </div>
+
+  <div id="results" aria-live="polite"></div>
+
+  <details>
+    <summary>How to use it</summary>
+    <ol>
+      <li>On AO3, open a work, tap <b>Download</b>, and choose <b>HTML</b>.</li>
+      <li>Come back here, tap <b>Choose HTML file(s)</b>, and pick it from Files.</li>
+      <li>When it finishes, tap <b>Share to Kindle</b> and choose the Kindle app, or <b>Save EPUB</b> to keep it in Files.</li>
+    </ol>
+    <p>Tip: in Safari, tap Share, then <b>Add to Home Screen</b> to open this like an app.</p>
+  </details>
+  <footer>Made for personal reading. Please don't redistribute converted works.</footer>
+</main>
+
+<script src="jszip.min.js"></script>
+<script src="converter.js"></script>
+<script>
+(function () {
+  var input = document.getElementById('file');
+  var results = document.getElementById('results');
+  var busy = false;
+
+  document.getElementById('pickLabel').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+  });
+
+  function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function addResult(card, r) {
+    var blob = new Blob([r.bytes], { type: 'application/epub+zip' });
+    var file = new File([blob], r.filename, { type: 'application/epub+zip' });
+    var row = el('div', 'row');
+    var canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+    if (canShare) {
+      var share = el('button', 'btn primary', 'Share to Kindle');
+      share.type = 'button';
+      share.addEventListener('click', function () {
+        navigator.share({ files: [file], title: r.title }).catch(function () { /* cancelled */ });
+      });
+      row.appendChild(share);
+    }
+    var a = el('a', 'btn' + (canShare ? '' : ' primary'), 'Save EPUB');
+    a.href = URL.createObjectURL(blob);
+    a.download = r.filename;
+    row.appendChild(a);
+    card.appendChild(row);
+  }
+
+  async function run(files) {
+    if (busy) return;
+    busy = true;
+    document.getElementById('pickLabel').style.opacity = .6;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      var card = el('div', 'card');
+      var h = el('h2', null, f.name);
+      var meta = el('p', 'meta', mb(f.size));
+      var bar = el('div', 'bar'); var fill = el('i'); bar.appendChild(fill);
+      var status = el('p', 'status', 'Starting');
+      card.appendChild(h); card.appendChild(meta); card.appendChild(bar); card.appendChild(status);
+      results.insertBefore(card, results.firstChild);
+      try {
+        var text = await f.text();
+        var r = await AO3Epub.convert(text, {
+          unscramble: document.getElementById('optUnscramble').checked,
+          fetchImages: document.getElementById('optImages').checked,
+          onProgress: function (p, msg) { fill.style.width = Math.round(p * 100) + '%'; status.textContent = msg; }
+        });
+        h.textContent = r.title;
+        meta.textContent = r.author + ' · ' + r.chapters + ' chapter' + (r.chapters === 1 ? '' : 's') + ' · ' +
+          r.words.toLocaleString('en-US') + ' words · ' + mb(r.bytes.length);
+        card.removeChild(bar); card.removeChild(status);
+        r.warnings.forEach(function (w) { card.appendChild(el('p', 'warn', w)); });
+        addResult(card, r);
+      } catch (e) {
+        status.remove();
+        card.appendChild(el('p', 'err', (e && e.message) || 'Something went wrong converting this file.'));
+      }
+    }
+    busy = false;
+    document.getElementById('pickLabel').style.opacity = 1;
+    input.value = '';
+  }
+
+  input.addEventListener('change', function () { if (input.files && input.files.length) run(Array.prototype.slice.call(input.files)); });
+})();
+</script>
+</body>
+</html>
